@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Election Guide Assistant</title>
+    
+    <!-- Security: Content Security Policy -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://esm.run https://www.gstatic.com https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; connect-src 'self' https://generativelanguage.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com; img-src 'self' data:;">
+    
+    <!-- Efficiency: Preconnect to Font domains -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <!-- Scripts & Styles -->
+    <script type="importmap">
+    {
+      "imports": {
+        "@google/generative-ai": "https://esm.run/@google/generative-ai",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/styles.css" />
+    
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary": "#1A237E",
+                        "primary-container": "#1A237E",
+                        "on-primary-container": "#ffffff",
+                        "secondary": "#FDC003",
+                        "secondary-container": "#FDC003",
+                        "on-secondary-container": "#1A237E",
+                        "background": "#fbf9f8",
+                        "surface": "#ffffff",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-container-high": "#eae8e7",
+                        "on-surface": "#1b1c1c",
+                        "on-surface-variant": "#454652",
+                        "outline": "#767683",
+                        "outline-variant": "#c6c5d4"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Public Sans", "sans-serif"],
+                        "headline-lg": ["Inter", "sans-serif"],
+                        "label-lg": ["Public Sans", "sans-serif"],
+                        "headline-sm": ["Inter", "sans-serif"],
+                        "label-sm": ["Public Sans", "sans-serif"],
+                        "body-md": ["Public Sans", "sans-serif"],
+                        "headline-md": ["Inter", "sans-serif"]
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-background font-body-md text-on-background min-h-screen pb-24">
+    
+    <!-- Accessibility: Skip Link -->
+    <a href="#hero-section" class="sr-only focus:not-sr-only">Skip to content</a>
+
+    <!-- TopAppBar -->
+    <header class="bg-primary-container docked full-width top-0 z-40 shadow-sm flex items-center justify-between px-4 h-16 w-full fixed">
+        <div class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-white" aria-hidden="true" data-icon="how_to_vote">how_to_vote</span>
+            <h1 class="font-headline-sm text-white tracking-tight">Election Guide</h1>
+        </div>
+        <div class="flex items-center">
+            <button id="open-nav-btn" class="p-2 w-12 h-12 flex items-center justify-center transition-colors duration-200 ease-in-out cursor-pointer hover:bg-white/10 rounded-full active:scale-95" aria-label="Open navigation menu">
+                <span class="material-symbols-outlined text-white" aria-hidden="true">menu</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nav Drawer -->
+    <div class="nav-backdrop" id="nav-backdrop"></div>
+    <div class="nav-drawer" id="nav-drawer" role="dialog" aria-modal="true" aria-label="Navigation Menu" aria-hidden="true">
+        <div class="flex justify-end pt-3 pr-3">
+            <button id="close-nav-btn" class="w-12 h-12 rounded-full flex items-center justify-center text-primary text-xl focus:ring-2 focus:ring-primary" aria-label="Close menu">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </div>
+        <nav class="flex flex-col py-2 px-4 space-y-1">
+            <a href="#hero-section" class="nav-link font-headline-sm text-primary font-semibold py-3 px-4 rounded-lg hover:bg-primary/5 transition-colors">Home</a>
+            <a href="#stepper-container" class="nav-link font-headline-sm text-primary font-semibold py-3 px-4 rounded-lg hover:bg-primary/5 transition-colors">Election Timeline</a>
+            <a href="#faq-section" class="nav-link font-headline-sm text-primary font-semibold py-3 px-4 rounded-lg hover:bg-primary/5 transition-colors">FAQs</a>
+        </nav>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="progress-wrap" id="progress-wrap" aria-live="polite">
+        <div class="flex justify-end mb-1">
+            <span id="progress-label" class="font-label-sm text-primary">0 of 6 steps completed</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+    <!-- Detail Modal -->
+    <div class="detail-modal-backdrop" id="detail-modal-backdrop">
+        <div class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-hidden="true">
+            <button id="close-modal-btn" class="absolute top-3 right-3 w-12 h-12 rounded-full flex items-center justify-center text-primary focus:ring-2 focus:ring-primary" aria-label="Close modal">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+            <h3 id="modal-title" class="font-headline-md text-primary mb-4 pr-10"></h3>
+            <div id="modal-body" class="font-body-md text-on-surface-variant leading-relaxed"></div>
+            <div class="mt-6 flex justify-end">
+                <button id="modal-got-it-btn" class="px-6 py-2 border-2 border-primary text-primary rounded-lg font-label-lg hover:bg-primary/5 transition-colors min-h-[48px]">Got It</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confetti Container -->
+    <div id="confetti-container" class="fixed inset-0 pointer-events-none z-[90] overflow-hidden" aria-hidden="true"></div>
+    
+    <!-- Toast -->
+    <div class="toast-msg" id="toast-msg" role="alert" aria-live="assertive"></div>
+
+    <main id="main-content" class="pt-24 px-4 max-w-[600px] mx-auto">
+        <!-- Hero Section -->
+        <section class="mb-6 bg-surface-container-lowest rounded-xl overflow-hidden shadow-sm border border-outline-variant" id="hero-section">
+            <div class="h-40 w-full relative bg-[#F0F2FF] flex items-center justify-center">
+                <svg fill="none" height="120" viewBox="0 0 120 120" width="120" xmlns="http://www.w3.org/2000/svg" aria-label="Ballot box graphic" role="img">
+                    <rect fill="#1A237E" height="60" rx="4" width="60" x="30" y="40"></rect>
+                    <rect fill="#1A237E" height="15" rx="2" width="80" x="20" y="30"></rect>
+                    <rect fill="#FDC003" height="40" rx="2" width="30" x="45" y="15"></rect>
+                    <line stroke="#1A237E" stroke-linecap="round" stroke-width="3" x1="55" x2="65" y1="25" y2="25"></line>
+                </svg>
+            </div>
+            <div class="p-6">
+                <h2 class="font-headline-lg text-primary-container mb-2">Understand Your Vote</h2>
+                <p class="font-body-md text-on-surface-variant mb-6">Learn how elections work, step by step, and become an informed participant in your democracy.</p>
+                <a href="#stepper-container" class="bg-secondary text-primary px-6 h-12 rounded-lg font-label-lg flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-95 w-full sm:w-auto inline-flex text-decoration-none">
+                    Start Learning
+                    <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+
+        <!-- Rotating Fact Card -->
+        <div id="fact-section" class="mb-6 bg-[#F0F2FF] border-l-4 border-l-primary rounded-r-xl p-4 shadow-sm flex items-start gap-3">
+            <div class="text-xl" aria-hidden="true">💡</div>
+            <div class="flex-1">
+                <h4 class="font-label-lg text-primary mb-1">Did You Know?</h4>
+                <p class="font-body-md text-sm text-on-surface-variant transition-opacity duration-300" id="fact-text" aria-live="polite">In many local elections, one vote has historically decided the winner.</p>
+                <div class="flex gap-1 mt-3" id="fact-dots" aria-hidden="true">
+                    <div class="w-1.5 h-1.5 rounded-full bg-primary opacity-100"></div>
+                    <div class="w-1.5 h-1.5 rounded-full bg-primary opacity-30"></div>
+                    <div class="w-1.5 h-1.5 rounded-full bg-primary opacity-30"></div>
+                    <div class="w-1.5 h-1.5 rounded-full bg-primary opacity-30"></div>
+                    <div class="w-1.5 h-1.5 rounded-full bg-primary opacity-30"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Category Chips -->
+        <div class="flex overflow-x-auto gap-2 pb-4 hide-scrollbar" id="category-chips" role="group" aria-label="Content filters">
+            <button class="chip flex-shrink-0 px-4 h-10 rounded-full bg-primary text-white font-label-sm shadow-sm transition-all duration-200 border border-primary active:scale-95" data-target="hero-section" aria-pressed="true">Overview</button>
+            <button class="chip flex-shrink-0 px-4 h-10 rounded-full bg-transparent text-primary font-label-sm border border-primary transition-all duration-200 active:scale-95" data-target="step-1" aria-pressed="false">Registration</button>
+            <button class="chip flex-shrink-0 px-4 h-10 rounded-full bg-transparent text-primary font-label-sm border border-primary transition-all duration-200 active:scale-95" data-target="step-4" aria-pressed="false">Voting Day</button>
+            <button class="chip flex-shrink-0 px-4 h-10 rounded-full bg-transparent text-primary font-label-sm border border-primary transition-all duration-200 active:scale-95" data-target="step-6" aria-pressed="false">Results</button>
+            <button class="chip flex-shrink-0 px-4 h-10 rounded-full bg-transparent text-primary font-label-sm border border-primary transition-all duration-200 active:scale-95" data-target="faq-section" aria-pressed="false">FAQs</button>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="mb-8 relative">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline" aria-hidden="true">search</span>
+            <input class="w-full h-12 pl-10 pr-10 rounded-lg border border-outline bg-transparent focus:border-primary focus:ring-2 focus:ring-primary focus:outline-none transition-all placeholder:text-outline text-on-surface" id="search-input" placeholder="Search election topics..." type="text" aria-label="Search election topics"/>
+            <button class="search-clear" id="search-clear" aria-label="Clear search"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span></button>
+        </div>
+        <div class="hidden flex-col items-center justify-center py-8 opacity-0 transition-opacity" id="no-results" aria-live="polite">
+            <span class="material-symbols-outlined text-4xl text-outline-variant mb-2" aria-hidden="true">inbox</span>
+            <p class="text-outline font-body-md">No results found</p>
+        </div>
+
+        <!-- Vertical Stepper -->
+        <div class="relative pl-4 space-y-0" id="stepper-container">
+            <!-- Step 1 -->
+            <div class="step-item relative pb-8" data-title="voter registration" data-step="1" id="step-1">
+                <div class="step-connector absolute left-4 top-8 bottom-0 w-0 border-l-2 border-dashed border-outline-variant -translate-x-[1px]"></div>
+                <div class="relative flex items-start gap-4 cursor-pointer group step-trigger">
+                    <div class="step-node w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm z-10 transition-colors shadow-sm shrink-0" id="node-1">1</div>
+                    <div class="flex-1 bg-surface rounded-xl shadow-sm border border-outline-variant border-l-4 border-l-secondary p-4 transition-all group-active:scale-[0.98]">
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="font-headline-sm text-primary">Voter Registration</h3>
+                            <span class="material-symbols-outlined text-outline-variant expand-icon transition-transform" aria-hidden="true">expand_more</span>
+                        </div>
+                        <p class="font-body-md text-on-surface-variant text-sm">Register before the deadline to be eligible to vote</p>
+                        <div class="step-content">
+                            <div class="pt-3 mt-3 border-t border-outline-variant/30 flex flex-wrap gap-2">
+                                <p class="text-sm text-on-surface-variant mb-3 w-full">Check your eligibility requirements based on your location. Gather necessary identification documents before applying.</p>
+                                <button class="learn-more-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Learn More →</button>
+                                <button class="mark-done-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Mark as Done ✓</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="step-item relative pb-8" data-title="nomination & primaries" data-step="2" id="step-2">
+                <div class="step-connector absolute left-4 top-8 bottom-0 w-0 border-l-2 border-dashed border-outline-variant -translate-x-[1px]"></div>
+                <div class="relative flex items-start gap-4 cursor-pointer group step-trigger">
+                    <div class="step-node w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm z-10 transition-colors shadow-sm shrink-0" id="node-2">2</div>
+                    <div class="flex-1 bg-surface rounded-xl shadow-sm border border-outline-variant border-l-4 border-l-secondary p-4 transition-all group-active:scale-[0.98]">
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="font-headline-sm text-primary">Nomination & Primaries</h3>
+                            <span class="material-symbols-outlined text-outline-variant expand-icon transition-transform" aria-hidden="true">expand_more</span>
+                        </div>
+                        <p class="font-body-md text-on-surface-variant text-sm">Candidates are officially nominated by their parties</p>
+                        <div class="step-content">
+                            <div class="pt-3 mt-3 border-t border-outline-variant/30 flex flex-wrap gap-2">
+                                <p class="text-sm text-on-surface-variant mb-3 w-full">Individuals file paperwork to run for office. Parties may hold primary elections or caucuses to select their final candidate.</p>
+                                <button class="learn-more-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Learn More →</button>
+                                <button class="mark-done-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Mark as Done ✓</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="step-item relative pb-8" data-title="campaigning" data-step="3" id="step-3">
+                <div class="step-connector absolute left-4 top-8 bottom-0 w-0 border-l-2 border-dashed border-outline-variant -translate-x-[1px]"></div>
+                <div class="relative flex items-start gap-4 cursor-pointer group step-trigger">
+                    <div class="step-node w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm z-10 transition-colors shadow-sm shrink-0" id="node-3">3</div>
+                    <div class="flex-1 bg-surface rounded-xl shadow-sm border border-outline-variant border-l-4 border-l-secondary p-4 transition-all group-active:scale-[0.98]">
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="font-headline-sm text-primary">Campaigning</h3>
+                            <span class="material-symbols-outlined text-outline-variant expand-icon transition-transform" aria-hidden="true">expand_more</span>
+                        </div>
+                        <p class="font-body-md text-on-surface-variant text-sm">Candidates present their platforms to the public</p>
+                        <div class="step-content">
+                            <div class="pt-3 mt-3 border-t border-outline-variant/30 flex flex-wrap gap-2">
+                                <p class="text-sm text-on-surface-variant mb-3 w-full">Candidates debate issues and present their policy proposals. Campaigns distribute materials and hold rallies to gather support.</p>
+                                <button class="learn-more-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Learn More →</button>
+                                <button class="mark-done-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Mark as Done ✓</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="step-item relative pb-8" data-title="election day" data-step="4" id="step-4">
+                <div class="step-connector absolute left-4 top-8 bottom-0 w-0 border-l-2 border-dashed border-outline-variant -translate-x-[1px]"></div>
+                <div class="relative flex items-start gap-4 cursor-pointer group step-trigger">
+                    <div class="step-node w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm z-10 transition-colors shadow-sm shrink-0" id="node-4">4</div>
+                    <div class="flex-1 bg-surface rounded-xl shadow-sm border border-outline-variant border-l-4 border-l-secondary p-4 transition-all group-active:scale-[0.98]">
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="font-headline-sm text-primary">Election Day</h3>
+                            <span class="material-symbols-outlined text-outline-variant expand-icon transition-transform" aria-hidden="true">expand_more</span>
+                        </div>
+                        <p class="font-body-md text-on-surface-variant text-sm">Citizens cast their votes at polling stations or online</p>
+                        <div class="step-content">
+                            <div class="pt-3 mt-3 border-t border-outline-variant/30 flex flex-wrap gap-2">
+                                <p class="text-sm text-on-surface-variant mb-3 w-full">Find your designated polling location and note its opening hours. Bring required identification as specified by local laws.</p>
+                                <button class="learn-more-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Learn More →</button>
+                                <button class="mark-done-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Mark as Done ✓</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 5 -->
+            <div class="step-item relative pb-8" data-title="vote counting" data-step="5" id="step-5">
+                <div class="step-connector absolute left-4 top-8 bottom-0 w-0 border-l-2 border-dashed border-outline-variant -translate-x-[1px]"></div>
+                <div class="relative flex items-start gap-4 cursor-pointer group step-trigger">
+                    <div class="step-node w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm z-10 transition-colors shadow-sm shrink-0" id="node-5">5</div>
+                    <div class="flex-1 bg-surface rounded-xl shadow-sm border border-outline-variant border-l-4 border-l-secondary p-4 transition-all group-active:scale-[0.98]">
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="font-headline-sm text-primary">Vote Counting</h3>
+                            <span class="material-symbols-outlined text-outline-variant expand-icon transition-transform" aria-hidden="true">expand_more</span>
+                        </div>
+                        <p class="font-body-md text-on-surface-variant text-sm">Ballots are securely counted and verified</p>
+                        <div class="step-content">
+                            <div class="pt-3 mt-3 border-t border-outline-variant/30 flex flex-wrap gap-2">
+                                <p class="text-sm text-on-surface-variant mb-3 w-full">Poll workers secure and transport ballots to counting centers. Machines or officials tally votes under bipartisan observation.</p>
+                                <button class="learn-more-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Learn More →</button>
+                                <button class="mark-done-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Mark as Done ✓</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 6 -->
+            <div class="step-item relative" data-title="results declared" data-step="6" id="step-6">
+                <div class="relative flex items-start gap-4 cursor-pointer group step-trigger">
+                    <div class="step-node w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm z-10 transition-colors shadow-sm shrink-0" id="node-6">6</div>
+                    <div class="flex-1 bg-surface rounded-xl shadow-sm border border-outline-variant border-l-4 border-l-secondary p-4 transition-all group-active:scale-[0.98]">
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="font-headline-sm text-primary">Results Declared</h3>
+                            <span class="material-symbols-outlined text-outline-variant expand-icon transition-transform" aria-hidden="true">expand_more</span>
+                        </div>
+                        <p class="font-body-md text-on-surface-variant text-sm">The winner is officially announced and certified</p>
+                        <div class="step-content">
+                            <div class="pt-3 mt-3 border-t border-outline-variant/30 flex flex-wrap gap-2">
+                                <p class="text-sm text-on-surface-variant mb-3 w-full">Preliminary results are released on election night. Election boards conduct official canvassing to ensure accuracy.</p>
+                                <button class="learn-more-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Learn More →</button>
+                                <button class="mark-done-btn text-primary font-label-sm flex items-center gap-1 hover:bg-primary/5 px-3 py-2 rounded-lg transition-colors min-h-[48px]">Mark as Done ✓</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FAQ Section -->
+        <section class="mt-12 mb-8" id="faq-section">
+            <h2 class="font-headline-sm text-primary mb-4">Frequently Asked Questions</h2>
+            <div class="space-y-3">
+                <div class="faq-item bg-surface border border-outline-variant rounded-xl overflow-hidden shadow-sm">
+                    <button class="faq-btn w-full text-left p-4 flex justify-between items-center bg-surface active:bg-surface-variant transition-colors h-14" aria-expanded="false" aria-controls="faq-1-content">
+                        <span class="font-label-lg text-on-surface">Can I register on Election Day?</span>
+                        <span class="material-symbols-outlined text-outline faq-icon transition-transform" aria-hidden="true">expand_more</span>
+                    </button>
+                    <div id="faq-1-content" class="faq-content bg-surface-container-lowest" role="region">
+                        <p class="p-4 pt-0 text-sm text-on-surface-variant">It depends on your state. Some states offer Same-Day Voter Registration, while others require you to register 15-30 days before the election.</p>
+                    </div>
+                </div>
+                <div class="faq-item bg-surface border border-outline-variant rounded-xl overflow-hidden shadow-sm">
+                    <button class="faq-btn w-full text-left p-4 flex justify-between items-center bg-surface active:bg-surface-variant transition-colors h-14" aria-expanded="false" aria-controls="faq-2-content">
+                        <span class="font-label-lg text-on-surface">Do I need an ID to vote?</span>
+                        <span class="material-symbols-outlined text-outline faq-icon transition-transform" aria-hidden="true">expand_more</span>
+                    </button>
+                    <div id="faq-2-content" class="faq-content bg-surface-container-lowest" role="region">
+                        <p class="p-4 pt-0 text-sm text-on-surface-variant">Voter ID laws vary by state. Many require a photo ID, some accept non-photo ID, and others only require a signature match. Check your local election office.</p>
+                    </div>
+                </div>
+                <div class="faq-item bg-surface border border-outline-variant rounded-xl overflow-hidden shadow-sm">
+                    <button class="faq-btn w-full text-left p-4 flex justify-between items-center bg-surface active:bg-surface-variant transition-colors h-14" aria-expanded="false" aria-controls="faq-3-content">
+                        <span class="font-label-lg text-on-surface">How do I get a mail-in ballot?</span>
+                        <span class="material-symbols-outlined text-outline faq-icon transition-transform" aria-hidden="true">expand_more</span>
+                    </button>
+                    <div id="faq-3-content" class="faq-content bg-surface-container-lowest" role="region">
+                        <p class="p-4 pt-0 text-sm text-on-surface-variant">You typically need to request an absentee or mail-in ballot through your state's election portal or by mailing a request form before a specific deadline.</p>
+                    </div>
+                </div>
+                <div class="faq-item bg-surface border border-outline-variant rounded-xl overflow-hidden shadow-sm">
+                    <button class="faq-btn w-full text-left p-4 flex justify-between items-center bg-surface active:bg-surface-variant transition-colors h-14" aria-expanded="false" aria-controls="faq-4-content">
+                        <span class="font-label-lg text-on-surface">Where is my polling place?</span>
+                        <span class="material-symbols-outlined text-outline faq-icon transition-transform" aria-hidden="true">expand_more</span>
+                    </button>
+                    <div id="faq-4-content" class="faq-content bg-surface-container-lowest" role="region">
+                        <p class="p-4 pt-0 text-sm text-on-surface-variant">Your polling place is assigned based on your residential address. You can look it up on your state's Board of Elections website.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FAB: Ask the Assistant -->
+    <div class="fixed bottom-6 right-6 z-40">
+        <button id="ask-assistant-btn" class="bg-secondary text-primary h-14 pl-4 pr-6 rounded-full flex items-center gap-3 shadow-lg hover:shadow-xl active:scale-95 transition-all" aria-label="Ask the Election Assistant">
+            <div class="bg-primary text-secondary w-8 h-8 rounded-full flex items-center justify-center">
+                <span class="material-symbols-outlined text-xl" data-icon="chat" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">chat</span>
+            </div>
+            <span class="font-label-lg font-bold">Ask the Assistant</span>
+        </button>
+    </div>
+
+    <!-- Assistant Drawer Bottom Sheet -->
+    <div class="fixed inset-0 bg-black/50 z-50 hidden opacity-0 transition-opacity duration-300" id="drawer-backdrop"></div>
+    <div class="fixed bottom-0 left-0 right-0 h-[70vh] bg-surface rounded-t-2xl z-50 shadow-2xl flex flex-col drawer-closed transition-transform duration-300 ease-out max-w-[600px] mx-auto" id="assistant-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+        
+        <!-- Header -->
+        <div class="pt-3 pb-4 px-4 flex flex-col items-center border-b border-outline-variant bg-surface rounded-t-2xl shrink-0" id="drawer-handle">
+            <div class="w-12 h-1.5 bg-outline-variant rounded-full mb-3"></div>
+            <div class="flex justify-between items-center w-full">
+                <h2 id="drawer-title" class="font-headline-sm text-primary flex items-center gap-2">
+                    🗳️ Ask the Election Assistant
+                </h2>
+                <button id="close-drawer-btn" class="w-10 h-10 rounded-full flex items-center justify-center bg-surface-variant active:scale-95 transition-transform text-on-surface-variant" aria-label="Close Assistant">
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-4 bg-surface-container-lowest" id="chat-messages" role="log" aria-live="polite">
+            <div class="flex gap-3 max-w-[85%]">
+                <div class="w-8 h-8 rounded-full bg-primary text-secondary flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-sm" aria-hidden="true">smart_toy</span>
+                </div>
+                <div class="bg-surface-variant text-on-surface rounded-2xl rounded-tl-none p-3 shadow-sm text-sm">
+                    Hi! I'm your Election Guide Assistant. What would you like to know about the voting process?
+                </div>
+            </div>
+        </div>
+        
+        <!-- Screen reader live region for chat updates -->
+        <div id="chat-live-region" class="sr-only" aria-live="polite"></div>
+
+        <!-- Typing Indicator -->
+        <div class="hidden px-4 pb-2" id="typing-indicator" aria-hidden="true">
+            <div class="flex gap-3 max-w-[85%]">
+                <div class="w-8 h-8 rounded-full bg-primary text-secondary flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-sm">smart_toy</span>
+                </div>
+                <div class="bg-surface-variant rounded-2xl rounded-tl-none p-3 shadow-sm flex items-center gap-1 w-16 h-10">
+                    <div class="w-2 h-2 bg-on-surface-variant rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-on-surface-variant rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-on-surface-variant rounded-full typing-dot"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area & Preset Chips -->
+        <div class="p-4 border-t border-outline-variant bg-surface shrink-0">
+            <div class="flex overflow-x-auto gap-2 pb-3 hide-scrollbar">
+                <button class="preset-btn flex-shrink-0 px-3 py-1.5 rounded-full border border-primary text-primary font-label-sm whitespace-nowrap active:bg-primary/5 transition-colors h-8">How do I register?</button>
+                <button class="preset-btn flex-shrink-0 px-3 py-1.5 rounded-full border border-primary text-primary font-label-sm whitespace-nowrap active:bg-primary/5 transition-colors h-8">When is Election Day?</button>
+                <button class="preset-btn flex-shrink-0 px-3 py-1.5 rounded-full border border-primary text-primary font-label-sm whitespace-nowrap active:bg-primary/5 transition-colors h-8">What ID do I need?</button>
+                <button class="preset-btn flex-shrink-0 px-3 py-1.5 rounded-full border border-primary text-primary font-label-sm whitespace-nowrap active:bg-primary/5 transition-colors h-8">How are votes counted?</button>
+            </div>
+            <div class="flex items-center gap-2">
+                <input class="flex-1 h-12 rounded-full border border-outline bg-transparent px-4 focus:border-primary focus:ring-2 focus:ring-primary focus:outline-none" id="chat-input" placeholder="Type a message..." type="text" aria-label="Type your message to the assistant"/>
+                <button id="send-msg-btn" class="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center active:scale-95 transition-transform shadow-sm" aria-label="Send message">
+                    <span class="material-symbols-outlined" aria-hidden="true">send</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Application Script -->
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>

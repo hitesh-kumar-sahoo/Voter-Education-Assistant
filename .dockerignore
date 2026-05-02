@@ -1,0 +1,10 @@
+node_modules
+.git
+.firebase
+.firebaserc
+firebase.json
+jest.config.js
+babel.config.json
+tests
+tests/
+*.md

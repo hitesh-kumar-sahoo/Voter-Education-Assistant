@@ -1,0 +1,27 @@
+{
+  "name": "voter-education-assistant",
+  "version": "1.0.0",
+  "description": "An interactive election guide assistant powered by Firebase and Google Gemini AI",
+  "main": "index.html",
+  "scripts": {
+    "dev": "npx serve . -p 3000 --no-clipboard",
+    "test": "jest --verbose",
+    "test:coverage": "jest --coverage --verbose",
+    "test:watch": "jest --watch",
+    "deploy": "firebase deploy --only hosting",
+    "deploy:preview": "firebase hosting:channel:deploy preview"
+  },
+  "keywords": ["election", "voter-education", "firebase", "gemini-ai", "accessibility"],
+  "license": "MIT",
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
+    "@babel/core": "^7.24.0",
+    "@babel/preset-env": "^7.24.0",
+    "babel-jest": "^29.7.0"
+  },
+  "dependencies": {
+    "firebase": "^10.12.0",
+    "@google/generative-ai": "^0.21.0"
+  }
+}
